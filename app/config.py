@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     mongo_db: str = "hyperlink"
     redis_url: str = "redis://localhost:6379/0"
 
+    # Requests allowed per client per minute.
+    create_limit: int = Field(default=10, ge=1)
+    manage_limit: int = Field(default=60, ge=1)
+    redirect_limit: int = Field(default=120, ge=1)
+
     # Comma-separated domains that may not be shortened. Subdomains are blocked too.
     blocked_domains: str = ""
 
