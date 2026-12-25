@@ -1,15 +1,21 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 
 from app.analytics import AnalyticsService
 from app.cache import LinkCache, create_redis_client
 from app.config import Settings
 from app.database import create_mongo_client, ensure_indexes
 from app.links import LinkService
+from app.middleware import SecurityHeadersMiddleware
 from app.rate_limit import RateLimiter
 from app.routers import health, links, redirect
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -29,6 +35,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
 
 
+async def database_error(request: Request, error: Exception) -> JSONResponse:
+    logger.error("Database error on %s %s: %s", request.method, request.url.path, error)
+    return JSONResponse(
+        {"detail": "Service temporarily unavailable"}, status.HTTP_503_SERVICE_UNAVAILABLE
+    )
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="HyperLink",
@@ -37,6 +50,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings or Settings()
+
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_exception_handler(PyMongoError, database_error)
 
     app.include_router(health.router)
     app.include_router(links.router)
