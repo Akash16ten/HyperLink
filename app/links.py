@@ -47,6 +47,19 @@ class LinkService:
             return candidate, token
         raise RuntimeError("could not generate a unique code")
 
+    async def find(self, code: str) -> dict[str, Any] | None:
+        return await self._links.find_one({"code": code, "deleted_at": None})
+
+    def verify_token(self, link: dict[str, Any], token: str) -> bool:
+        return secrets.compare_digest(link["token_hash"], _hash_token(token))
+
+    async def delete(self, code: str) -> None:
+        """Mark a link as deleted.
+
+        The record stays, so nobody can claim the code and hijack links already shared.
+        """
+        await self._links.update_one({"code": code}, {"$set": {"deleted_at": datetime.now(UTC)}})
+
     async def resolve(self, code: str) -> Target:
         """Look up where a code leads."""
         link = await self._links.find_one(

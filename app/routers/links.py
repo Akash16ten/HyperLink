@@ -4,9 +4,9 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, status
 
 from app.config import Settings
-from app.dependencies import LinkServiceDep, SettingsDep
+from app.dependencies import LinkServiceDep, OwnedLinkDep, SettingsDep
 from app.links import AliasTakenError
-from app.schemas import LinkCreate, LinkCreated
+from app.schemas import LinkCreate, LinkCreated, LinkOut
 from app.url_safety import UnsafeURLError, check_url
 
 router = APIRouter(prefix="/api/v1/links", tags=["links"])
@@ -31,6 +31,18 @@ async def create_link(
     except AliasTakenError:
         raise HTTPException(status.HTTP_409_CONFLICT, "This alias is already taken") from None
     return LinkCreated(**_public_fields(link, settings), manage_token=token)
+
+
+@router.get("/{code}")
+async def get_link(link: OwnedLinkDep, settings: SettingsDep) -> LinkOut:
+    """Show a link's details."""
+    return LinkOut(**_public_fields(link, settings))
+
+
+@router.delete("/{code}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_link(link: OwnedLinkDep, links: LinkServiceDep) -> None:
+    """Permanently disable a link."""
+    await links.delete(link["code"])
 
 
 def _public_fields(link: dict[str, Any], settings: Settings) -> dict[str, Any]:
