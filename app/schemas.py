@@ -61,3 +61,15 @@ class LinkCreated(LinkOut):
     manage_token: str = Field(
         description="Needed to view, delete or see analytics for the link. Shown only once."
     )
+
+
+class LinkAnalytics(BaseModel):
+    code: str
+    total_clicks: int = Field(description="All clicks since the link was created.")
+    days: int = Field(description="Size of the window that the fields below cover.")
+    clicks: int
+    unique_visitors: int
+    clicks_by_day: dict[str, int] = Field(description="Clicks per UTC date. Omits empty days.")
+    referrers: dict[str, int] = Field(description="The top 10 referring hosts.")
+    devices: dict[str, int]
+    browsers: dict[str, int]

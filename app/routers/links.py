@@ -1,13 +1,14 @@
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.config import Settings
-from app.dependencies import LinkServiceDep, OwnedLinkDep, SettingsDep
+from app.database import CLICK_RETENTION_DAYS
+from app.dependencies import AnalyticsDep, LinkServiceDep, OwnedLinkDep, SettingsDep
 from app.links import AliasTakenError
 from app.rate_limit import RateLimit
-from app.schemas import LinkCreate, LinkCreated, LinkOut
+from app.schemas import LinkAnalytics, LinkCreate, LinkCreated, LinkOut
 from app.url_safety import UnsafeURLError, check_url
 
 router = APIRouter(prefix="/api/v1/links", tags=["links"])
@@ -47,6 +48,17 @@ async def get_link(link: OwnedLinkDep, settings: SettingsDep) -> LinkOut:
 async def delete_link(link: OwnedLinkDep, links: LinkServiceDep) -> None:
     """Permanently disable a link."""
     await links.delete(link)
+
+
+@router.get("/{code}/analytics", dependencies=[manage_limit])
+async def get_analytics(
+    link: OwnedLinkDep,
+    analytics: AnalyticsDep,
+    days: Annotated[int, Query(ge=1, le=CLICK_RETENTION_DAYS)] = 30,
+) -> LinkAnalytics:
+    """Summarize a link's clicks over the last `days` days."""
+    summary = await analytics.summarize(link["code"], days)
+    return LinkAnalytics(code=link["code"], total_clicks=link["click_count"], days=days, **summary)
 
 
 def _public_fields(link: dict[str, Any], settings: Settings) -> dict[str, Any]:

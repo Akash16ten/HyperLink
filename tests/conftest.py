@@ -31,6 +31,7 @@ async def app(settings: Settings) -> AsyncIterator[FastAPI]:
     app = create_app(settings)
     async with app.router.lifespan_context(app):
         await app.state.db.links.delete_many({})
+        await app.state.db.clicks.delete_many({})
         await app.state.redis.flushdb()
         yield app
 
