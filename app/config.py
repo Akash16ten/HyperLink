@@ -15,6 +15,7 @@ class Settings(BaseSettings):
 
     mongo_url: str = "mongodb://localhost:27017"
     mongo_db: str = "hyperlink"
+    redis_url: str = "redis://localhost:6379/0"
 
     # Comma-separated domains that may not be shortened. Subdomains are blocked too.
     blocked_domains: str = ""
