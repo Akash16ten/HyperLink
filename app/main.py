@@ -5,7 +5,8 @@ from fastapi import FastAPI
 
 from app.config import Settings
 from app.database import create_mongo_client, ensure_indexes
-from app.routers import health
+from app.links import LinkService
+from app.routers import health, links
 
 
 @asynccontextmanager
@@ -15,6 +16,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         db = mongo[settings.mongo_db]
         await ensure_indexes(db)
         app.state.db = db
+        app.state.links = LinkService(db)
         yield
 
 
@@ -28,4 +30,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings or Settings()
 
     app.include_router(health.router)
+    app.include_router(links.router)
     return app
