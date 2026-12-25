@@ -8,6 +8,7 @@ from pymongo.errors import DuplicateKeyError
 
 from app.codes import generate_code
 from app.database import Database
+from app.target import MISSING, Target
 
 MAX_CODE_ATTEMPTS = 5
 
@@ -45,6 +46,22 @@ class LinkService:
                 continue
             return candidate, token
         raise RuntimeError("could not generate a unique code")
+
+    async def resolve(self, code: str) -> Target:
+        """Look up where a code leads."""
+        link = await self._links.find_one(
+            {"code": code}, {"url": 1, "expires_at": 1, "deleted_at": 1}
+        )
+        return _to_target(link) if link else MISSING
+
+
+def _to_target(link: dict[str, Any]) -> Target:
+    expires_at = link["expires_at"]
+    return Target(
+        url=link["url"],
+        expires_at=expires_at.timestamp() if expires_at else None,
+        deleted=link["deleted_at"] is not None,
+    )
 
 
 def _hash_token(token: str) -> str:

@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from app.config import Settings
 from app.database import create_mongo_client, ensure_indexes
 from app.links import LinkService
-from app.routers import health, links
+from app.routers import health, links, redirect
 
 
 @asynccontextmanager
@@ -31,4 +31,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(links.router)
+    # Last, because /{code} matches any single-segment path.
+    app.include_router(redirect.router)
     return app
