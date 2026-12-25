@@ -7,6 +7,7 @@ from app.cache import LinkCache, create_redis_client
 from app.config import Settings
 from app.database import create_mongo_client, ensure_indexes
 from app.links import LinkService
+from app.rate_limit import RateLimiter
 from app.routers import health, links, redirect
 
 
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await ensure_indexes(db)
         app.state.db = db
         app.state.redis = redis
+        app.state.rate_limiter = RateLimiter(redis)
         app.state.links = LinkService(db, LinkCache(redis))
         yield
 

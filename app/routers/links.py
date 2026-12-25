@@ -1,18 +1,22 @@
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.config import Settings
 from app.dependencies import LinkServiceDep, OwnedLinkDep, SettingsDep
 from app.links import AliasTakenError
+from app.rate_limit import RateLimit
 from app.schemas import LinkCreate, LinkCreated, LinkOut
 from app.url_safety import UnsafeURLError, check_url
 
 router = APIRouter(prefix="/api/v1/links", tags=["links"])
 
+create_limit = Depends(RateLimit("create", "create_limit"))
+manage_limit = Depends(RateLimit("manage", "manage_limit"))
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+
+@router.post("", status_code=status.HTTP_201_CREATED, dependencies=[create_limit])
 async def create_link(
     body: LinkCreate, links: LinkServiceDep, settings: SettingsDep
 ) -> LinkCreated:
@@ -33,13 +37,13 @@ async def create_link(
     return LinkCreated(**_public_fields(link, settings), manage_token=token)
 
 
-@router.get("/{code}")
+@router.get("/{code}", dependencies=[manage_limit])
 async def get_link(link: OwnedLinkDep, settings: SettingsDep) -> LinkOut:
     """Show a link's details."""
     return LinkOut(**_public_fields(link, settings))
 
 
-@router.delete("/{code}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{code}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[manage_limit])
 async def delete_link(link: OwnedLinkDep, links: LinkServiceDep) -> None:
     """Permanently disable a link."""
     await links.delete(link)

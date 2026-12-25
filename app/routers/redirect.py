@@ -1,10 +1,13 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import RedirectResponse
 
 from app.codes import is_valid_code
 from app.dependencies import LinkServiceDep
+from app.rate_limit import RateLimit
 
-router = APIRouter(tags=["redirect"])
+router = APIRouter(
+    tags=["redirect"], dependencies=[Depends(RateLimit("redirect", "redirect_limit"))]
+)
 
 
 @router.head("/{code}", include_in_schema=False)
