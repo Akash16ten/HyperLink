@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.cache import LinkCache, create_redis_client
 from app.config import Settings
 from app.database import create_mongo_client, ensure_indexes
 from app.links import LinkService
@@ -12,11 +13,15 @@ from app.routers import health, links, redirect
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
-    async with create_mongo_client(settings.mongo_url) as mongo:
+    async with (
+        create_mongo_client(settings.mongo_url) as mongo,
+        create_redis_client(settings.redis_url) as redis,
+    ):
         db = mongo[settings.mongo_db]
         await ensure_indexes(db)
         app.state.db = db
-        app.state.links = LinkService(db)
+        app.state.redis = redis
+        app.state.links = LinkService(db, LinkCache(redis))
         yield
 
 

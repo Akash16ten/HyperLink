@@ -1,4 +1,4 @@
-"""Shared fixtures. The API tests run against a real MongoDB, never a mock."""
+"""Shared fixtures. The API tests run against a real MongoDB and Redis, never mocks."""
 
 import os
 from collections.abc import AsyncIterator
@@ -21,6 +21,7 @@ def settings() -> Settings:
         base_url="https://hyper.link",
         mongo_url=os.getenv("TEST_MONGO_URL", "mongodb://localhost:27017"),
         mongo_db=TEST_DB,
+        redis_url=os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15"),
         blocked_domains="evil.example, phish.example",
     )
 
@@ -30,6 +31,7 @@ async def app(settings: Settings) -> AsyncIterator[FastAPI]:
     app = create_app(settings)
     async with app.router.lifespan_context(app):
         await app.state.db.links.delete_many({})
+        await app.state.redis.flushdb()
         yield app
 
 

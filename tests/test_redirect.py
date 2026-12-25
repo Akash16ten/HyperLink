@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -35,13 +36,15 @@ async def test_unknown_codes_return_404(client: AsyncClient, path: str) -> None:
     assert (await client.get(path)).status_code == 404
 
 
-async def test_expired_links_return_410(client: AsyncClient, app: FastAPI) -> None:
-    await shorten(client, "https://example.com", "expired")
-    await app.state.db.links.update_one(
-        {"code": "expired"}, {"$set": {"expires_at": datetime.now(UTC) - timedelta(seconds=1)}}
-    )
+async def test_links_stop_working_when_they_expire(client: AsyncClient) -> None:
+    expires_at = datetime.now(UTC) + timedelta(seconds=0.5)
+    body = {"url": "https://example.com", "alias": "brief", "expires_at": expires_at.isoformat()}
+    assert (await client.post("/api/v1/links", json=body)).status_code == 201
+    assert (await client.get("/brief")).status_code == 302
 
-    assert (await client.get("/expired")).status_code == 410
+    await asyncio.sleep(0.6)
+
+    assert (await client.get("/brief")).status_code == 410
 
 
 async def test_lookups_use_the_code_index(app: FastAPI) -> None:

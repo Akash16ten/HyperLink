@@ -6,6 +6,7 @@ from typing import Any
 from pydantic import HttpUrl
 from pymongo.errors import DuplicateKeyError
 
+from app.cache import LinkCache
 from app.codes import generate_code
 from app.database import Database
 from app.target import MISSING, Target
@@ -18,8 +19,9 @@ class AliasTakenError(Exception):
 
 
 class LinkService:
-    def __init__(self, db: Database) -> None:
+    def __init__(self, db: Database, cache: LinkCache) -> None:
         self._links = db.links
+        self._cache = cache
 
     async def create(
         self, url: HttpUrl, *, alias: str | None = None, expires_at: datetime | None = None
@@ -44,6 +46,7 @@ class LinkService:
                 if alias:
                     raise AliasTakenError from None
                 continue
+            await self._cache.put(candidate["code"], _to_target(candidate))
             return candidate, token
         raise RuntimeError("could not generate a unique code")
 
@@ -53,19 +56,27 @@ class LinkService:
     def verify_token(self, link: dict[str, Any], token: str) -> bool:
         return secrets.compare_digest(link["token_hash"], _hash_token(token))
 
-    async def delete(self, code: str) -> None:
+    async def delete(self, link: dict[str, Any]) -> None:
         """Mark a link as deleted.
 
         The record stays, so nobody can claim the code and hijack links already shared.
         """
-        await self._links.update_one({"code": code}, {"$set": {"deleted_at": datetime.now(UTC)}})
+        deleted = {"deleted_at": datetime.now(UTC)}
+        await self._links.update_one({"code": link["code"]}, {"$set": deleted})
+        await self._cache.put(link["code"], _to_target({**link, **deleted}))
 
     async def resolve(self, code: str) -> Target:
-        """Look up where a code leads."""
+        """Look up where a code leads, from the cache if possible."""
+        cached = await self._cache.get(code)
+        if cached is not None:
+            return cached
+
         link = await self._links.find_one(
             {"code": code}, {"url": 1, "expires_at": 1, "deleted_at": 1}
         )
-        return _to_target(link) if link else MISSING
+        target = _to_target(link) if link else MISSING
+        await self._cache.fill(code, target)
+        return target
 
 
 def _to_target(link: dict[str, Any]) -> Target:

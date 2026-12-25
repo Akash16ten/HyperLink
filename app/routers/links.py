@@ -42,7 +42,7 @@ async def get_link(link: OwnedLinkDep, settings: SettingsDep) -> LinkOut:
 @router.delete("/{code}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_link(link: OwnedLinkDep, links: LinkServiceDep) -> None:
     """Permanently disable a link."""
-    await links.delete(link["code"])
+    await links.delete(link)
 
 
 def _public_fields(link: dict[str, Any], settings: Settings) -> dict[str, Any]:
