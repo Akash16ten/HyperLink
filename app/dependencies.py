@@ -3,6 +3,7 @@ from typing import Annotated, Any
 from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import APIKeyHeader
 
+from app.analytics import AnalyticsService
 from app.config import Settings
 from app.links import LinkService
 
@@ -21,8 +22,13 @@ def get_link_service(request: Request) -> LinkService:
     return request.app.state.links
 
 
+def get_analytics(request: Request) -> AnalyticsService:
+    return request.app.state.analytics
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 LinkServiceDep = Annotated[LinkService, Depends(get_link_service)]
+AnalyticsDep = Annotated[AnalyticsService, Depends(get_analytics)]
 
 
 async def get_owned_link(

@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.analytics import AnalyticsService
 from app.cache import LinkCache, create_redis_client
 from app.config import Settings
 from app.database import create_mongo_client, ensure_indexes
@@ -24,6 +25,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.redis = redis
         app.state.rate_limiter = RateLimiter(redis)
         app.state.links = LinkService(db, LinkCache(redis))
+        app.state.analytics = AnalyticsService(db, settings.secret_key.get_secret_value())
         yield
 
 

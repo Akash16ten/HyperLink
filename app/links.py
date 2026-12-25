@@ -34,6 +34,7 @@ class LinkService:
             "created_at": datetime.now(UTC),
             "expires_at": expires_at,
             "deleted_at": None,
+            "click_count": 0,
         }
 
         # Insert and let the unique index decide. Checking first would leave a gap in which
