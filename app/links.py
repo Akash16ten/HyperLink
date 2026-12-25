@@ -1,0 +1,52 @@
+import hashlib
+import secrets
+from datetime import UTC, datetime
+from typing import Any
+
+from pydantic import HttpUrl
+from pymongo.errors import DuplicateKeyError
+
+from app.codes import generate_code
+from app.database import Database
+
+MAX_CODE_ATTEMPTS = 5
+
+
+class AliasTakenError(Exception):
+    pass
+
+
+class LinkService:
+    def __init__(self, db: Database) -> None:
+        self._links = db.links
+
+    async def create(
+        self, url: HttpUrl, *, alias: str | None = None, expires_at: datetime | None = None
+    ) -> tuple[dict[str, Any], str]:
+        """Store a link and return it with its manage token, which is only kept as a hash."""
+        token = secrets.token_urlsafe(32)
+        link = {
+            "url": str(url),
+            "token_hash": _hash_token(token),
+            "created_at": datetime.now(UTC),
+            "expires_at": expires_at,
+            "deleted_at": None,
+        }
+
+        # Insert and let the unique index decide. Checking first would leave a gap in which
+        # another request could claim the same code.
+        for _ in range(MAX_CODE_ATTEMPTS):
+            candidate = {**link, "code": alias or generate_code()}
+            try:
+                await self._links.insert_one(candidate)
+            except DuplicateKeyError:
+                if alias:
+                    raise AliasTakenError from None
+                continue
+            return candidate, token
+        raise RuntimeError("could not generate a unique code")
+
+
+def _hash_token(token: str) -> str:
+    # Tokens carry 256 bits of randomness, so a fast hash is enough.
+    return hashlib.sha256(token.encode()).hexdigest()
